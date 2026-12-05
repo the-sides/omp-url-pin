@@ -614,6 +614,38 @@ test("a symbol preset with no globe falls back to a colon", async () => {
 	expect(status()).toBe(": 5173");
 });
 
+test("reads glyphs from theme.symbols.symbol when theme.symbol is absent", async () => {
+	(ctx as { ui: { theme: unknown } }).ui.theme = {
+		symbols: { symbol: (key: string) => symbols[key] ?? "" },
+	};
+	branch = [message({ role: "assistant", content: [{ type: "text", text: "http://localhost:5173" }] })];
+	await fire("session_start");
+
+	expect(status()).toBe("\uf0ac 5173");
+
+	await commands.urls("pin http://localhost:5173", ctx);
+	expect(status()).toBe("\uf08d 5173");
+
+	pick = 99;
+	await commands.urls("pin", ctx);
+	expect(options[0]?.label).toBe("1. \uf08d http://localhost:5173");
+});
+
+test("falls back cleanly when theme exposes no symbol helper", async () => {
+	(ctx as { ui: { theme: unknown } }).ui.theme = {};
+	branch = [message({ role: "assistant", content: [{ type: "text", text: "http://localhost:5173" }] })];
+	await fire("session_start");
+
+	expect(status()).toBe(": 5173");
+
+	await commands.urls("pin http://localhost:5173", ctx);
+	expect(status()).toBe(": 5173");
+
+	pick = 99;
+	await commands.urls("pin", ctx);
+	expect(options[0]?.label).toBe("1. * http://localhost:5173");
+});
+
 test("an empty session warns instead of opening something stale", async () => {
 	branch = [message({ role: "assistant", content: [{ type: "text", text: "http://localhost:5173" }] })];
 	await fire("session_start");

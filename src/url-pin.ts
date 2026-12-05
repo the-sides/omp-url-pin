@@ -116,6 +116,24 @@ function parse(raw: string): ParsedUrl | undefined {
 	}
 }
 
+interface ThemeWithSymbols {
+	symbol?: (key: string) => unknown;
+	symbols?: { symbol?: (key: string) => unknown };
+}
+
+function themeSymbol(ctx: ExtensionContext, key: string): string {
+	const theme = ctx.ui.theme as ThemeWithSymbols | undefined;
+	if (typeof theme?.symbols?.symbol === "function") {
+		const value = theme.symbols.symbol(key);
+		return typeof value === "string" ? value : "";
+	}
+	if (typeof theme?.symbol === "function") {
+		const value = theme.symbol(key);
+		return typeof value === "string" ? value : "";
+	}
+	return "";
+}
+
 function stringField(value: unknown, field: string): string | undefined {
 	if (!value || typeof value !== "object" || !(field in value)) return undefined;
 	const found: unknown = (value as Record<string, unknown>)[field];
@@ -342,7 +360,7 @@ export default function urlPin(pi: ExtensionAPI): void {
 		// marker comes from the active symbol preset (nerd glyph, emoji, or
 		// nothing under ascii — hence the ":" fallback) so the chip matches its
 		// neighbours instead of hardcoding a font the terminal may not have.
-		const glyph = ctx.ui.theme.symbol(top.url === pinned ? "icon.pin" : "cmd.globe").trim();
+		const glyph = themeSymbol(ctx, top.url === pinned ? "icon.pin" : "cmd.globe").trim();
 		ctx.ui.setStatus(STATUS_KEY, `${glyph.length > 0 ? glyph : ":"} ${top.label}`);
 	}
 
@@ -476,7 +494,7 @@ export default function urlPin(pi: ExtensionAPI): void {
 			ctx.ui.notify("url-pin: no URL seen in this session or saved for this branch", "warning");
 			return undefined;
 		}
-		const pinGlyph = ctx.ui.theme.symbol("icon.pin").trim() || "*";
+		const pinGlyph = themeSymbol(ctx, "icon.pin").trim() || "*";
 		const rowByLabel = new Map<string, Hit>();
 		const options = rows.map((hit, i) => {
 			const label = `${i + 1}. ${hit.url === pinned ? `${pinGlyph} ` : ""}${hit.url}`;
